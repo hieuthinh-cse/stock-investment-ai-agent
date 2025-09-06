@@ -5,6 +5,7 @@ import os
 import pandas as pd
 import glob
 import re
+from datetime import datetime
 
 reports = []
 
@@ -13,12 +14,16 @@ for file in xls_files:
 
     match = re.search(r"\d{2}\.\d{4}", file)
     if match:
-        reports.append({
-                "date": match.group(),
-                "data": pd.read_csv(file)
-            })
+
+        date = datetime.strptime(match.group(), '%m.%Y').strftime('%m/%Y')
+        report = {
+            "date": date,
+            "data": pd.read_csv(file)
+        }
+        reports.append(report)
+        print("hit: ", report["date"])
     else:
-        print("missed ", file)
+        print("missed: ", file)
 
 embeddings = OllamaEmbeddings(model="mxbai-embed-large")
 
@@ -31,6 +36,8 @@ if add_documents:
 
     for report in reports:
         for i, row in report["data"].iterrows():
+            id = f"{row["Share"]}_{report['date']}"
+
             document = Document(
                 page_content=f"{row["Share"]} in quantity {row["Quantity"]} with percent of fund {row["Percent of Fund"]} as of date {report['date']}",
                 metadata={
@@ -38,9 +45,9 @@ if add_documents:
                     "percent_of_fund": row["Percent of Fund"],
                     "date": report["date"]
                 },
-                id=f"{report['date']}_{row["Share"]}"
+                id=id
             )
-            ids.append(f"{report['date']}_{i}")
+            ids.append(id)
             documents.append(document)
         
 vector_store = Chroma(
